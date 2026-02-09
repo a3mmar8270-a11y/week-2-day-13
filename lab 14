@@ -1,0 +1,51 @@
+import pandas as pd
+import time
+
+def clean_chunk(df):
+    """
+    تنظيف كل chunk:
+    - تحويل القيم الرقمية قدر الإمكان
+    - حذف الصفوف الفارغة بالكامل
+    """
+    for col in df.columns:
+        # نحاول نحول الأعمدة لأرقام إذا أمكن
+        df[col] = pd.to_numeric(df[col], errors="ignore")
+    
+    # حذف الصفوف اللي كلها NaN
+    df = df.dropna(how="all")
+    return df
+
+
+def process_large_file(path_in, path_out, chunksize=100_000):
+    """
+    قراءة ملف CSV كبير على دفعات، تنظيفه، وكتابته في ملف جديد
+    مع تتبع الأداء
+    """
+    start_time = time.time()
+    total_rows = 0
+    chunk_count = 0
+
+    for i, chunk in enumerate(pd.read_csv(path_in, chunksize=chunksize)):
+        t0 = time.time()
+
+        cleaned = clean_chunk(chunk)
+        rows = len(cleaned)
+        total_rows += rows
+        chunk_count += 1
+
+        # أول chunk يكتب مع الهيدر، البقية بدون
+        cleaned.to_csv(
+            path_out,
+            mode="w" if i == 0 else "a",
+            index=False,
+            header=(i == 0)
+        )
+
+        elapsed = time.time() - t0
+        print(f"Chunk {chunk_count}: {rows} rows | {elapsed:.2f}s")
+
+    total_time = time.time() - start_time
+    print("\n=== Performance Summary ===")
+    print(f"Chunks processed : {chunk_count}")
+    print(f"Total rows       : {total_rows}")
+    print(f"Total time (s)   : {total_time:.2f}")
